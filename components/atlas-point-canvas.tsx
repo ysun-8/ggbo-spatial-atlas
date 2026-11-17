@@ -75,6 +75,8 @@ export function AtlasPointCanvas({ points, colors, viewBox, radius, opacity, sel
       else event.currentTarget.removeAttribute('data-spot-id');
     }}
     onClick={onSelect ? (event) => { const id = pick(event); if (id) onSelect(id); } : undefined}>
+    {/* The slide itself is white, whatever the plate behind it. */}
+    {background && <svg className="pointer-events-none absolute inset-0 size-full" viewBox={viewBox} aria-hidden="true"><rect width={background.width} height={background.height} fill="#fff" /></svg>}
     {background && <svg className="pointer-events-none absolute inset-0 size-full" viewBox={viewBox} aria-hidden="true" style={{ opacity: background.opacity }}>
       {/* The small preview shows until the full-resolution image covers it. */}
       {background.previewUrl && <image href={background.previewUrl} width={background.width} height={background.height} />}

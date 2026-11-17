@@ -270,12 +270,29 @@ export default function Home() {
   const lastTap = useRef<{ time: number; x: number; y: number } | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [search, setSearch] = useState('');
-  const [legendOpen, setLegendOpen] = useState(true);
-  useEffect(() => {
-    // oxlint-disable-next-line react/react-compiler
-    if (window.matchMedia('(max-width: 639px)').matches) setLegendOpen(false);
-  }, []);
   const [shareStatus, setShareStatus] = useState('Copy link');
+  const [helpOpen, setHelpOpen] = useState(false);
+  const helpRef = useRef<HTMLDetailsElement | null>(null);
+  useEffect(() => {
+    if (!helpOpen) return;
+    const close = (event: PointerEvent | KeyboardEvent) => {
+      if (event instanceof KeyboardEvent ? event.key === 'Escape' : !helpRef.current?.contains(event.target as Node)) setHelpOpen(false);
+    };
+    window.addEventListener('pointerdown', close);
+    window.addEventListener('keydown', close);
+    return () => { window.removeEventListener('pointerdown', close); window.removeEventListener('keydown', close); };
+  }, [helpOpen]);
+  useEffect(() => {
+    // "/" jumps to the gene search from anywhere outside a text field.
+    const focusSearch = (event: KeyboardEvent) => {
+      if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;
+      if ((event.target as HTMLElement).closest?.('input, select, textarea')) return;
+      const input = document.getElementById('gene-search');
+      if (input) { event.preventDefault(); input.focus(); }
+    };
+    window.addEventListener('keydown', focusSearch);
+    return () => window.removeEventListener('keydown', focusSearch);
+  }, []);
   const dragStart = useRef<{ pointerId: number; pointerX: number; pointerY: number; cameraX: number; cameraY: number; spotId: string | null } | null>(null);
   const didDrag = useRef(false);
   const cameraFrame = useRef<number | null>(null);
@@ -364,8 +381,6 @@ export default function Home() {
         const max = !geneFound ? { max: '', cleared: '' } : view ? { max: view.max, cleared: '' } : carryManualMax(previous, datasetFamily(selectedDataset.navigation.label).family);
         setManualMax(max.max);
         setMaxNotice(max.cleared ? `Manual maximum ${max.cleared} cleared: it was set on ${previous?.family}. Automatic scaling is on.` : '');
-        // The notice sits in the legend, so a collapsed legend opens to show it.
-        if (max.cleared) setLegendOpen(true);
         setShownIdentities(view?.show ? view.show.split(',').filter((identity) => payload.dataset.identities.includes(identity)) : []);
         setGeneResult(null);
         setGeneError(false);
@@ -486,7 +501,10 @@ export default function Home() {
     if (top) { pickGene(top.gene, geneSearch.alias?.gene === top.gene ? `${term} is ${top.gene}.` : ''); setSearchMiss(''); }
     else setSearchMiss(term);
   };
-  const visibleGenes = matchingGenes.slice(0, search ? 60 : 12);
+  const listedGenes = matchingGenes.slice(0, search ? 60 : 12);
+  // The gene on display stays in the short list, so the rail always shows what the tissue shows.
+  const selectedGeneStat = search ? undefined : data?.genes.find((gene) => gene.gene === selectedGene);
+  const visibleGenes = !selectedGeneStat || listedGenes.includes(selectedGeneStat) ? listedGenes : [selectedGeneStat, ...listedGenes.slice(0, 11)];
 
   const getIdentityColor = useCallback((identity: string) => {
     if (identityColors[identity]) return identityColors[identity];
@@ -518,6 +536,19 @@ export default function Home() {
       .sort((a, b) => a.value - b.value)
       .map(({ spot }) => spot);
   }, [filteredSpots, displayMode, shownSet, geneColorsReady, expressionOf]);
+
+  // The legend and caption count the cells or spots on screen, not the whole source object.
+  const identityCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const spot of filteredSpots) counts.set(spot.identity, (counts.get(spot.identity) ?? 0) + 1);
+    return counts;
+  }, [filteredSpots]);
+  const shownDetected = useMemo(() => {
+    if (!geneColorsReady) return null;
+    let detected = 0;
+    for (const spot of filteredSpots) if (expressionOf(spot) > 0) detected += 1;
+    return detected;
+  }, [filteredSpots, geneColorsReady, expressionOf]);
 
   const getSelectedExpression = (spot: Spot) => {
     if (data?.dataset.gene_data_path && spot.index !== undefined) return geneValues?.[spot.index] ?? null;
@@ -664,7 +695,6 @@ export default function Home() {
   const tissueImage = activeCapture ? publicPath(activeCapture.image, data?.dataset.asset_base_url) : '';
   const previewImage = activeCapture?.preview ? publicPath(activeCapture.preview, data?.dataset.asset_base_url) : '';
   const pointRadius = (activeCapture?.marker_radius ?? 1) * (isHd ? hdDotSize / 100 : 1);
-  const selectedPointRadius = pointRadius * 1.5;
   const [imageState, setImageState] = useState<{ key: string; status: 'loaded' | 'error' } | null>(null);
   const [imageRetry, setImageRetry] = useState(0);
   const imageKey = `${tissueImage}:${imageWidth}:${imageHeight}:${imageRetry}`;
@@ -784,28 +814,28 @@ export default function Home() {
     if (useCanvas) return null;
     return (
       <g>
+        <rect width={imageWidth} height={imageHeight} fill="#fff" className="pointer-events-none" />
         <g opacity={imageOpacity / 100} className="pointer-events-none">
           {previewImage && <image key={previewImage} href={previewImage} width={imageWidth} height={imageHeight} />}
           {fullResImage && <image key={fullResImage} href={fullResImage} width={imageWidth} height={imageHeight} />}
         </g>
         <g>
           {drawnSpots.map((spot) => {
-            const isSelected = selectedSpot?.id === spot.id;
             return (
-              <circle key={spot.id} data-spot-id={spot.id} cx={spot.x} cy={spot.y} r={isSelected ? selectedPointRadius : pointRadius} fill={spotColors.get(spot.id)} fillOpacity={spotOpacity / 100} stroke={isSelected ? '#fff' : (isHd ? 'transparent' : 'rgba(24,18,26,0.38)')} strokeWidth={isSelected ? (isHd ? 0.9 : 4) : (isHd ? 2 : 1.2)} vectorEffect="non-scaling-stroke" className={isHd ? 'cursor-pointer' : 'cursor-pointer transition-[r,stroke-width] hover:stroke-white'} />
+              <circle key={spot.id} data-spot-id={spot.id} cx={spot.x} cy={spot.y} r={pointRadius} fill={spotColors.get(spot.id)} fillOpacity={spotOpacity / 100} stroke={isHd ? 'transparent' : 'rgba(24,18,26,0.38)'} strokeWidth={isHd ? 2 : 1.2} vectorEffect="non-scaling-stroke" className={isHd ? 'cursor-pointer' : 'cursor-pointer transition-[r,stroke-width] hover:stroke-white'} />
             );
           })}
         </g>
       </g>
     );
-  }, [useCanvas, imageWidth, imageHeight, fullResImage, previewImage, imageOpacity, drawnSpots, selectedSpot, selectedPointRadius, pointRadius, spotColors, spotOpacity, isHd]);
+  }, [useCanvas, imageWidth, imageHeight, fullResImage, previewImage, imageOpacity, drawnSpots, pointRadius, spotColors, spotOpacity, isHd]);
 
   const umapPanel = useMemo(() => useCanvas ? (
     <AtlasPointCanvas points={umapPoints} colors={spotColors} viewBox="0 0 240 180" radius={1} opacity={0.76} interactive={false}
-      selectedId={selectedSpot?.id} label={`UMAP of ${observationPlural}`} className="w-full aspect-[4/3] rounded-md bg-ground"
+      selectedId={selectedSpot?.id} label={`UMAP of ${observationPlural}`} className="w-full aspect-[4/3] border border-rule bg-white"
       onSelect={(id) => { const spot = filteredSpots.find((point) => point.id === id); if (spot) revealSpot(spot); }} />
   ) : (
-    <svg viewBox="0 0 240 180" className="w-full rounded-md bg-ground" aria-label={`UMAP of ${observationPlural}`} shapeRendering="geometricPrecision">
+    <svg viewBox="0 0 240 180" className="w-full border border-rule bg-white" aria-label={`UMAP of ${observationPlural}`} shapeRendering="geometricPrecision">
       {umapBounds && drawnSpots.map((spot) => {
         const x = 14 + ((spot.umap_x - umapBounds.minX) / (umapBounds.maxX - umapBounds.minX || 1)) * 212;
         const y = 166 - ((spot.umap_y - umapBounds.minY) / (umapBounds.maxY - umapBounds.minY || 1)) * 152;
@@ -826,15 +856,15 @@ export default function Home() {
     return (
       <main className="flex min-h-screen flex-col bg-ground text-ink">
         <header className="flex items-center gap-3 border-b border-rule bg-panel px-4 py-2.5 lg:px-5">
-          <ZoneMark className="size-8 shrink-0" />
-          <h1 className="text-[17px] font-semibold leading-6 tracking-[-0.01em]">{catalog.site.title}</h1>
+          <ZoneMark className="size-7 shrink-0" />
+          <h1 className="text-base font-semibold leading-6">{catalog.site.title}</h1>
         </header>
         <div className="grid flex-1 place-items-center p-2 sm:p-3">
-          <div className="relative grid w-full max-w-3xl place-items-center overflow-hidden rounded-lg border border-rule-strong bg-[#e5e1da]">
+          <div className="relative grid w-full max-w-3xl place-items-center overflow-hidden border border-rule-strong bg-white">
             {loadingPreview && <svg viewBox={`0 0 ${selectedEntry.captures[0].width} ${selectedEntry.captures[0].height}`} className="w-full opacity-50" aria-hidden="true">
               <image href={publicPath(loadingPreview, selectedEntry.asset_base_url)} width={selectedEntry.captures[0].width} height={selectedEntry.captures[0].height} />
             </svg>}
-            <div className={`${loadingPreview ? 'absolute' : 'py-24'} flex flex-col items-center gap-3 rounded-md border border-rule bg-panel/95 px-4 py-3 text-center`}>
+            <div className={`${loadingPreview ? 'absolute' : 'py-24'} flex flex-col items-center gap-3 border border-rule-strong bg-panel px-4 py-3 text-center`}>
               {datasetError ? (
                 <div role="alert" className="space-y-3">
                   <p className="text-sm font-medium">Unable to load {viewLabel}.</p>
@@ -862,26 +892,80 @@ export default function Home() {
     : [{ label: '', identities: legendIdentities }];
   const selectedValue = selectedSpot ? (geneLoading ? null : getSelectedExpression(selectedSpot)) : null;
   const selectedValueText = selectedValue !== null ? selectedValue.toFixed(2) : geneError ? 'unavailable' : '…';
-  const selectedStats = data.genes.find((gene) => gene.gene === selectedGene);
-  const detectedShare = selectedStats ? selectedStats.detected / Math.max(1, data.spots.length) : 0;
+  const detectedShare = shownDetected === null ? 0 : shownDetected / Math.max(1, filteredSpots.length);
   const verb = screen.coarse ? 'Tap' : 'Click';
-  const zoomHint = screen.coarse ? 'Double-tap or pinch to zoom.' : screen.wide ? 'Drag to pan; scroll or double-click to zoom.' : 'Drag to pan; double-click, or hold Ctrl or ⌘ and scroll, to zoom.';
   const announcement = selectedSpot ? `Selected ${selectedSpot.identity} ${observationSingular}. ${selectedGene} ${selectedValueText}.` : '';
+  const expressionLabel = `${data.dataset.expression.assay}/${data.dataset.expression.layer}`;
+  const expressionPending = geneLoading || (isHd && !geneValues);
+  const opacitySliders = <>
+    <RangeControl label={screen.wide ? 'H&E opacity' : 'H&E'} ariaLabel="H&E opacity" value={imageOpacity} onChange={setImageOpacity} rail={screen.wide} />
+    <RangeControl label={`${observationSingular === 'cell' ? 'Cell' : 'Spot'}${screen.wide ? ' opacity' : 's'}`} ariaLabel={`${observationSingular === 'cell' ? 'Cell' : 'Spot'} opacity`} value={spotOpacity} onChange={setSpotOpacity} rail={screen.wide} />
+  </>;
+  // The key sits in the right rail on wide screens and in a collapsible panel on the tissue below that.
+  const legendBody = displayMode === 'gene' ? (
+    <div className={screen.wide ? '' : 'flex flex-wrap items-center gap-x-5 gap-y-1.5'}>
+      <p className="text-xs text-ink-3">{geneError ? 'Unavailable' : expressionPending ? 'Loading…' : expressionLabel}</p>
+      <div className={screen.wide ? 'mt-1.5' : 'min-w-44 flex-1 basis-56'}>
+        <div className="h-2 w-full" style={{ background: gradientCss }} />
+        {/* The top of the scale is edited here, next to the colors it changes. */}
+        <div className="figure mt-1 flex items-center justify-between gap-2 text-xs text-ink-2">
+          <span>0</span>
+          {/* Inputs inherit their font size, so the 16px that keeps iOS from zooming on focus is set here. */}
+          <span className="flex items-center gap-1.5 pointer-coarse:text-base">
+            <label htmlFor="expression-max" className="font-sans text-xs text-ink-3">Max</label>
+            <input id="expression-max" type="number" min="0.000001" step="any" inputMode="decimal" value={manualMax}
+              placeholder={expressionPending ? '–' : automaticCeiling.toFixed(2)}
+              onChange={(event) => { setManualMax(event.target.value); setMaxNotice(''); }}
+              className="figure h-6 w-16 rounded-sm border border-rule-strong bg-white px-1.5 text-right [appearance:textfield] placeholder:text-ink-2 focus:border-ink [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none pointer-coarse:h-11 pointer-coarse:w-20" />
+            {hasManualMax
+              ? <button type="button" onClick={() => { setManualMax(''); setMaxNotice(''); }} className="font-sans text-xs text-ink underline underline-offset-2 pointer-coarse:py-2.5">Reset</button>
+              : <a href={publicPath('/about.html#display')} title={`95th percentile among ${observationPlural} that express the gene`} className="font-sans text-xs text-ink-2 underline decoration-rule-strong underline-offset-2 hover:decoration-ink">P95</a>}
+          </span>
+        </div>
+      </div>
+      {manualMax && !hasManualMax && <p className={`text-xs leading-4 text-ink ${screen.wide ? 'mt-1' : 'basis-full'}`} role="alert">Enter a positive number. Automatic scaling is on.</p>}
+      {maxNotice && <output className={`block text-xs leading-4 text-ink ${screen.wide ? 'mt-1' : 'basis-full'}`}>{maxNotice}</output>}
+      <p className={`flex items-center gap-1.5 text-xs text-ink-2 ${screen.wide ? 'mt-2' : ''}`}><i className="size-2.5 shrink-0 rounded-full border border-rule-strong" style={{ background: neutralColor }} aria-hidden="true" />Not detected</p>
+      {shownDetected !== null && <p className={`text-xs leading-4 text-ink-2 ${screen.wide ? 'mt-1.5' : ''}`}>Detected in {formatNumber(shownDetected)} of {formatNumber(filteredSpots.length)} {observationPlural}{filteredSpots.length < data.spots.length ? ' shown' : ''} ({(detectedShare * 100).toFixed(detectedShare < 0.1 ? 1 : 0)}%).</p>}
+    </div>
+  ) : (
+    <fieldset className={`m-0 min-w-0 border-0 p-0 ${screen.wide ? 'grid gap-2' : 'flex flex-wrap items-center gap-x-5 gap-y-1'}`}>
+      <legend className="sr-only">Identity legend. Choose identities to highlight them.</legend>
+      {legendGroups.map((group) => (
+        <div key={group.label || 'all'} className={screen.wide ? 'min-w-0' : 'flex min-w-0 flex-wrap items-center gap-x-1'}>
+          {group.label && <p className={`text-xs text-ink-3 ${screen.wide ? 'mb-0.5' : 'mr-1.5'}`}>{group.label}</p>}
+          <ul className={screen.wide ? 'grid min-w-0' : 'flex min-w-0 flex-wrap gap-x-1'}>
+            {group.identities.map((identity) => {
+              const faded = shownSet.size > 0 && !shownSet.has(identity);
+              return <li key={identity} className="min-w-0">
+                {/* A highlighted identity is outlined, like every other selected control. */}
+                <button type="button" aria-pressed={shownSet.has(identity)} onClick={() => toggleIdentity(identity)} title={identityNames[identity]}
+                  className={`flex items-baseline gap-2 rounded-sm px-1.5 py-[3px] text-left text-[13px] leading-4 transition-colors hover:bg-ground pointer-coarse:min-h-11 pointer-coarse:items-center ${screen.wide ? '-mx-1.5 w-[calc(100%+0.75rem)]' : ''} ${shownSet.has(identity) ? 'ring-1 ring-inset ring-ink' : ''} ${faded ? 'text-ink-3' : ''}`}>
+                  <i className="size-2.5 shrink-0 translate-y-px rounded-full pointer-coarse:translate-y-0" style={{ background: getIdentityColor(identity), opacity: faded ? 0.35 : 1 }} aria-hidden="true" />
+                  <span className="shrink-0 whitespace-nowrap font-medium">{identity}</span>
+                  {identityNames[identity] && <span className={`min-w-0 truncate text-ink-3 ${screen.wide ? '' : 'hidden md:inline'}`}>{identityNames[identity]}</span>}
+                  <span className={`figure shrink-0 text-xs text-ink-3 ${screen.wide ? 'ml-auto pl-2' : ''}`}>{formatNumber(identityCounts.get(identity) ?? 0)}</span>
+                </button>
+              </li>;
+            })}
+          </ul>
+        </div>
+      ))}
+      {shownSet.size > 0 && <button type="button" onClick={() => setShownIdentities([])} className="justify-self-start text-xs text-ink underline underline-offset-2 pointer-coarse:py-3.5">Show all</button>}
+    </fieldset>
+  );
 
   return (
     <main className="flex min-h-screen flex-col bg-ground text-ink xl:h-screen">
-      <a href="#tissue" className="sr-only rounded-md bg-plum px-3 py-2 text-sm font-medium text-white focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50">Skip to tissue</a>
+      <a href="#tissue" className="sr-only rounded-md bg-ink px-3 py-2 text-sm font-medium text-white focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50">Skip to tissue</a>
       <p className="sr-only" aria-live="polite">{announcement}</p>
       <header className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-rule bg-panel px-4 py-2.5 lg:px-5">
         <div className="flex min-w-0 items-center gap-3">
-          <ZoneMark className="size-8 shrink-0" />
-          <div className="min-w-0">
-            <h1 className="text-[17px] font-semibold leading-6 tracking-[-0.01em]">{catalog.site.title}</h1>
-            <p className="hidden truncate text-xs leading-4 text-ink-3 md:block">{viewLabel}</p>
-          </div>
+          <ZoneMark className="size-7 shrink-0" />
+          <h1 className="min-w-0 text-base font-semibold leading-6">{catalog.site.title}</h1>
         </div>
         <div className="ml-auto flex items-center gap-4 text-xs">
-          <a className="text-ink underline decoration-rule-strong underline-offset-[3px] hover:decoration-plum pointer-coarse:inline-flex pointer-coarse:h-11 pointer-coarse:items-center" href={publicPath('/about.html')}><span className="sm:hidden">Methods</span><span className="hidden sm:inline">Methods &amp; source</span></a>
+          <a className="text-ink underline decoration-rule-strong underline-offset-[3px] hover:decoration-ink pointer-coarse:inline-flex pointer-coarse:h-11 pointer-coarse:items-center" href={publicPath('/about.html')}><span className="sm:hidden">Methods</span><span className="hidden sm:inline">Methods &amp; source</span></a>
           <button aria-label={screen.share ? 'Share a link to this view' : 'Copy link to this view'} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-rule-strong bg-white px-2.5 font-medium text-ink transition-colors hover:border-ink-3 pointer-coarse:h-11" onClick={async () => {
             const url = window.location.origin + window.location.pathname + viewQuery + window.location.hash;
             if (screen.share) {
@@ -901,7 +985,7 @@ export default function Home() {
       <div className="grid flex-1 grid-cols-1 [grid-template-areas:'summary'_'view'_'data'_'color'_'side'] md:grid-cols-[272px_minmax(0,1fr)] md:[grid-template-areas:'data_view'_'color_side'] xl:min-h-0 xl:grid-cols-[264px_minmax(520px,1fr)_288px] xl:grid-rows-[minmax(0,1fr)] xl:[grid-template-areas:'rail_view_side']">
         <div className="flex items-center gap-3 border-b border-rule bg-panel px-4 py-2 [grid-area:summary] md:hidden">
           <p className="min-w-0 flex-1 truncate text-[13px] text-ink-2">{viewLabel}{displayMode === 'gene' && <> · <span className="gene font-medium text-ink">{selectedGene}</span></>}</p>
-          <a href="#controls" className="inline-flex h-11 shrink-0 items-center text-[13px] font-medium text-plum underline underline-offset-2">Change</a>
+          <a href="#controls" className="inline-flex h-11 shrink-0 items-center text-[13px] font-medium text-ink underline underline-offset-2">Change</a>
         </div>
 
         {/* On wide screens both control sections share one scrolling rail; below that they are separate grid cells. */}
@@ -958,10 +1042,10 @@ export default function Home() {
 
           <fieldset className="m-0 min-w-0 border-0 p-0 sm:col-span-2 md:col-span-1">
             <legend className="control-label float-left mb-1.5 w-full">Color {observationPlural} by</legend>
-            <div className="clear-left grid grid-cols-2 gap-0.5 rounded-lg bg-ground p-0.5">
+            <div className="clear-left flex gap-5 border-b border-rule">
               {(['identity', 'gene'] as const).map((mode) => (
                 <button key={mode} aria-pressed={displayMode === mode} onClick={() => setDisplayMode(mode)}
-                  className={`h-7 rounded-md text-[13px] font-medium transition-colors pointer-coarse:h-11 ${displayMode === mode ? 'bg-white text-plum shadow-[0_1px_2px_rgba(29,26,24,0.12)]' : 'text-ink-2 hover:text-ink'}`}>
+                  className={`-mb-px h-8 border-b-2 text-[13px] font-medium transition-colors pointer-coarse:h-11 ${displayMode === mode ? 'border-ink text-ink' : 'border-transparent text-ink-3 hover:text-ink'}`}>
                   {mode === 'gene' ? 'Gene' : 'Identity'}
                 </button>
               ))}
@@ -973,67 +1057,86 @@ export default function Home() {
               <label className="control-label" htmlFor="gene-search">Gene</label>
               <span className="text-xs tabular-nums text-ink-3">{formatNumber(data.genes.length)} genes</span>
             </div>
-            <div className="flex h-8 items-center gap-2 rounded-md border border-rule-strong bg-white px-2.5 focus-within:border-plum focus-within:ring-2 focus-within:ring-plum/30 pointer-coarse:h-11">
+            <p className="flex items-baseline gap-2 text-xl leading-6">
+              <span className={`gene font-medium ${displayMode === 'gene' ? 'text-ink' : 'text-ink-3'}`}>{selectedGene}</span>
+              {displayMode !== 'gene' && <button type="button" onClick={() => setDisplayMode('gene')} className="text-xs text-ink-2 underline decoration-rule-strong underline-offset-2 hover:decoration-ink pointer-coarse:min-h-11 pointer-coarse:px-2">Show</button>}
+            </p>
+            <div className="flex h-8 items-center gap-2 rounded-md border border-rule-strong bg-white px-2.5 focus-within:border-ink focus-within:ring-1 focus-within:ring-inset focus-within:ring-ink pointer-coarse:h-11">
               <Search className="size-3.5 shrink-0 text-ink-3" aria-hidden="true" />
               <input id="gene-search" type="search" autoComplete="off" spellCheck={false} enterKeyHint="search" value={search}
                 onChange={(event) => { setSearch(event.target.value); setSearchMiss(''); }}
                 onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); submitSearch(); } }}
                 aria-describedby="gene-search-help"
-                className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-ink-3 pointer-coarse:text-base" placeholder="Gene or protein, e.g. GLUT1" />
+                className="h-full min-w-0 flex-1 bg-transparent text-[13px] outline-none focus-visible:outline-none placeholder:text-ink-3 pointer-coarse:text-base" placeholder="Gene or protein, e.g. GLUT1" />
             </div>
             <div id="gene-search-help" className="space-y-1 empty:hidden">
               {geneSearch.alias && <p className="text-xs text-ink-2">{geneSearch.alias.term} is <span className="gene">{geneSearch.alias.gene}</span>{geneSearch.alias.present ? '.' : ', which isn’t in this dataset.'}</p>}
-              {searchMiss && <p className="text-xs text-plum" role="alert">No gene named “{searchMiss}” in this dataset.{matchingGenes.length ? ' Similar names are listed below.' : ''}</p>}
-              {geneNotice && <output className="block text-xs text-plum">{geneNotice}</output>}
-              {geneError && <div role="alert" className="text-xs text-plum">Expression unavailable. <button className="underline underline-offset-2" onClick={() => setGeneRetry((value) => value + 1)}>Retry</button></div>}
+              {searchMiss && <p className="text-xs text-ink" role="alert">No gene named “{searchMiss}” in this dataset.{matchingGenes.length ? ' Similar names are listed below.' : ''}</p>}
+              {geneNotice && <output className="block text-xs text-ink">{geneNotice}</output>}
+              {geneError && <div role="alert" className="text-xs text-ink">Expression unavailable. <button className="underline underline-offset-2" onClick={() => setGeneRetry((value) => value + 1)}>Retry</button></div>}
             </div>
             <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 sm:grid sm:max-h-[9.5rem] sm:grid-cols-4 sm:gap-px sm:overflow-x-visible sm:overflow-y-auto sm:pb-0 md:grid-cols-2 pointer-coarse:md:max-h-[11rem] xl:max-h-[11rem]">
               {visibleGenes.map((gene) => (
-                <button key={gene.gene} aria-pressed={selectedGene === gene.gene} onClick={() => pickGene(gene.gene)}
-                  className={`gene h-7 shrink-0 truncate rounded-md px-2 text-left text-[13px] transition-colors pointer-coarse:h-11 sm:shrink ${selectedGene !== gene.gene ? 'text-ink hover:bg-ground' : displayMode === 'gene' ? 'bg-plum font-medium text-white' : 'font-medium text-plum underline decoration-plum/40 underline-offset-2 hover:bg-ground'}`}>
+                <button key={gene.gene} aria-pressed={displayMode === 'gene' && selectedGene === gene.gene} onClick={() => pickGene(gene.gene)}
+                  className={`gene h-7 shrink-0 truncate rounded-md px-2 text-left text-[13px] transition-colors pointer-coarse:h-11 sm:shrink ${displayMode === 'gene' && selectedGene === gene.gene ? 'font-medium text-ink ring-1 ring-inset ring-ink' : 'text-ink hover:bg-ground'}`}>
                   {gene.gene}
                 </button>
               ))}
               {search && !visibleGenes.length && !geneSearch.alias && <p className="col-span-full py-1.5 text-xs text-ink-2">No gene matches “{search}”.</p>}
             </div>
-            {matchingGenes.length > visibleGenes.length && <p className="hidden text-xs text-ink-3 sm:block">{search ? `Showing ${visibleGenes.length} of ${formatNumber(matchingGenes.length)} matches.` : 'Type to search all genes. Press Enter to choose the top match.'}</p>}
+            {matchingGenes.length > visibleGenes.length && <p className="hidden text-xs text-ink-3 sm:block">{search ? `Showing ${visibleGenes.length} of ${formatNumber(matchingGenes.length)} matches. Enter picks an exact match.` : <>Press <kbd className="figure rounded-sm border border-rule-strong px-1">/</kbd> to search all genes.</>}</p>}
           </div>
         </section>
 
         <section aria-label="Display settings" className="divide-y divide-rule border-b border-rule bg-panel [grid-area:color] empty:hidden md:border-r md:border-b-0 xl:border-r-0">
-
-          {displayMode === 'gene' && <div className="space-y-3 px-4 py-3.5">
-            <fieldset className="m-0 min-w-0 border-0 p-0">
-              <legend className="control-label float-left mb-1.5 w-full">Color scale</legend>
-              <div className="clear-left grid gap-1 sm:grid-cols-2 md:grid-cols-1">
-                {gradientOptions.map((gradient) => (
-                  <button key={gradient.id} onClick={() => setGradientId(gradient.id)} aria-pressed={gradientId === gradient.id}
-                    className={`flex h-7 items-center gap-2.5 rounded-md border px-2 text-left text-xs transition-colors pointer-coarse:h-11 ${gradientId === gradient.id ? 'border-plum bg-white text-ink ring-1 ring-plum' : 'border-transparent text-ink-2 hover:bg-ground hover:text-ink'}`}>
-                    <span className="h-2 w-14 shrink-0 rounded-[2px]" style={{ background: `linear-gradient(90deg, ${gradient.stops.join(', ')})` }} />
-                    {gradient.label}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
+          {(screen.wide || isHd) && <div className="grid gap-2.5 px-4 py-3.5">
+            {screen.wide && opacitySliders}
+            {isHd && <RangeControl label="Cell dot size" ariaLabel="Cell dot size" value={hdDotSize} onChange={setHdDotSize} min={25} step={5} rail />}
           </div>}
 
-          {isHd && <div className="space-y-2 px-4 py-3.5">
-            <label className="flex items-center justify-between" htmlFor="hd-dot-size"><span className="control-label">Cell dot size</span><span className="text-xs tabular-nums text-ink-2">{hdDotSize}%</span></label>
-            <input id="hd-dot-size" className="atlas-range" aria-label="Cell dot size" aria-valuetext={`${hdDotSize}%`} type="range" min="25" max="100" step="5" value={hdDotSize} onChange={(event) => setHdDotSize(Number(event.target.value))} />
-          </div>}
+          {displayMode === 'gene' && <fieldset className="m-0 min-w-0 border-0 px-4 py-3.5">
+            <legend className="control-label float-left mb-1.5 w-full">Color scale</legend>
+            <div className="clear-left grid gap-1 sm:grid-cols-2 md:grid-cols-1">
+              {gradientOptions.map((gradient) => (
+                <button key={gradient.id} onClick={() => setGradientId(gradient.id)} aria-pressed={gradientId === gradient.id}
+                  className={`flex h-7 items-center gap-2.5 rounded-sm border px-2 text-left text-xs transition-colors pointer-coarse:h-11 ${gradientId === gradient.id ? 'border-ink bg-white text-ink ring-1 ring-inset ring-ink' : 'border-transparent text-ink-2 hover:bg-ground hover:text-ink'}`}>
+                  <span className="h-2 w-14 shrink-0" style={{ background: `linear-gradient(90deg, ${gradient.stops.join(', ')})` }} />
+                  {gradient.label}
+                </button>
+              ))}
+            </div>
+          </fieldset>}
         </section>
         </div>
 
-        <section aria-label="Spatial view" className="flex min-h-[min(72svh,118vw)] flex-col p-2 [grid-area:view] sm:p-3 md:min-h-[70svh] xl:min-h-0">
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-1 pb-2">
-            <p className="mr-auto text-xs text-ink-2"><span className="hidden sm:inline">H&amp;E with {isHd ? 'segmented-cell centers' : 'capture spots'}. </span>{verb} a {observationSingular} to inspect it. {zoomHint}</p>
-            <div className="flex items-center gap-4">
-              <OpacitySlider label="H&E" value={imageOpacity} onChange={setImageOpacity} />
-              <OpacitySlider label={observationSingular === 'cell' ? 'Cells' : 'Spots'} value={spotOpacity} onChange={setSpotOpacity} />
-            </div>
+        <section aria-label="Spatial view" className="flex min-h-[min(92svh,175vw)] flex-col px-2 pb-2.5 pt-2 [grid-area:view] sm:px-4 sm:pb-3 md:min-h-[70svh] xl:min-h-0">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pb-2">
+            <details ref={helpRef} open={helpOpen} onToggle={(event) => setHelpOpen(event.currentTarget.open)} className="group relative mr-auto">
+              <summary className="flex h-7 cursor-pointer list-none items-center gap-1 text-xs text-ink-2 underline decoration-rule-strong underline-offset-[3px] hover:text-ink hover:decoration-ink pointer-coarse:h-11 [&::-webkit-details-marker]:hidden">
+                {screen.coarse ? 'Gestures' : 'Mouse and keys'}<ChevronDown className="size-3.5 text-ink-3 transition-transform group-open:rotate-180" aria-hidden="true" />
+              </summary>
+              <dl className="absolute left-0 top-full z-30 mt-1 grid w-max max-w-[min(22rem,calc(100vw-2rem))] grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 border border-rule-strong bg-panel px-3 py-2.5 text-xs leading-4 text-ink-2">
+                {(screen.coarse ? [
+                  ['Tap', `Inspect a ${observationSingular}`],
+                  ['Pinch or double-tap', 'Zoom'],
+                  ['Drag', 'Pan once zoomed in'],
+                ] : [
+                  ['Click', `Inspect a ${observationSingular}`],
+                  ['Drag', 'Pan'],
+                  [screen.wide ? 'Scroll' : 'Ctrl or ⌘ + scroll', 'Zoom'],
+                  ['Double-click', 'Zoom in; with Shift, zoom out'],
+                  ['Arrow keys', `Step between ${observationPlural}`],
+                  ['+ and −', 'Zoom'],
+                  ['0', 'Reset the view'],
+                  ['Esc', 'Clear the selection'],
+                  ['/', 'Search genes'],
+                ]).map(([keys, action]) => <div key={keys} className="contents"><dt className="font-medium text-ink">{keys}</dt><dd>{action}</dd></div>)}
+              </dl>
+            </details>
+            {!screen.wide && <div className="order-last flex basis-full items-center justify-between gap-4 lg:order-none lg:basis-auto">{opacitySliders}</div>}
             <div className="flex items-center rounded-md border border-rule-strong bg-panel">
               <Button variant="ghost" size="icon-sm" className="pointer-coarse:size-11" aria-label="Zoom out" onClick={zoomOut}><Minus /></Button>
-              <span className="w-11 text-center text-xs font-medium tabular-nums text-ink-2">{Math.round(camera.scale * 100)}%</span>
+              <span className="figure w-12 text-center text-xs text-ink-2">{Math.round(camera.scale * 100)}%</span>
               <Button variant="ghost" size="icon-sm" className="pointer-coarse:size-11" aria-label="Zoom in" onClick={zoomIn}><Plus /></Button>
               <span className="h-4 w-px bg-rule" aria-hidden="true" />
               <Button variant="ghost" size="icon-sm" className="pointer-coarse:size-11" aria-label="Reset view" onClick={resetView}><RotateCcw /></Button>
@@ -1047,123 +1150,75 @@ export default function Home() {
             {...applicationRole}
             aria-label={`Tissue view, ${formatNumber(filteredSpots.length)} ${observationPlural}. Arrow keys move between ${observationPlural}, plus and minus zoom, 0 resets, Escape clears the selection.`}
             onKeyDown={handlePlateKey}
-            className={`relative flex min-h-0 flex-1 select-none ${home && camera.scale > home.scale * 1.01 ? 'touch-none' : 'touch-pan-y'} items-center justify-center overflow-hidden rounded-lg border border-rule-strong bg-[#e5e1da] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+            className={`relative flex min-h-0 flex-1 select-none ${home && camera.scale > home.scale * 1.01 ? 'touch-none' : 'touch-pan-y'} items-center justify-center overflow-hidden border border-rule-strong bg-plate focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
             ref={spatialPanelRef}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
           >
-            {data.dataset.id !== datasetId && <div className="absolute inset-0 z-20 grid place-items-center bg-ground/60">
-              {datasetError ? <div role="alert" className="flex items-center gap-3 rounded-md border border-rule bg-panel px-3 py-2 text-sm">
+            {data.dataset.id !== datasetId && <div className="absolute inset-0 z-20 grid place-items-center bg-plate/70">
+              {datasetError ? <div role="alert" className="flex items-center gap-3 border border-rule-strong bg-panel px-3 py-2 text-sm">
                 <span>Unable to load {viewLabel}.</span><Button size="sm" onClick={() => setRetry((value) => value + 1)}>Retry</Button>
-              </div> : <output className="flex items-center gap-2 rounded-md border border-rule bg-panel px-3 py-2 text-sm text-ink-2"><ZoneMark className="size-4 animate-pulse" />Loading {viewLabel}…</output>}
+              </div> : <output className="flex items-center gap-2 border border-rule-strong bg-panel px-3 py-2 text-sm text-ink-2"><ZoneMark className="size-4 animate-pulse" />Loading {viewLabel}…</output>}
             </div>}
-            {fullResImage && imageStatus !== 'loaded' && <output className="absolute left-3 top-3 z-10 rounded-md border border-rule bg-panel px-2.5 py-1.5 text-xs text-ink-2">
+            {fullResImage && imageStatus !== 'loaded' && <output className="absolute left-2 top-2 z-10 border border-rule-strong bg-panel px-2.5 py-1.5 text-xs text-ink-2">
               {imageStatus === 'error' ? <><span>Histology unavailable or image dimensions do not match.</span> <button className="underline underline-offset-2" onPointerDown={(event) => event.stopPropagation()} onClick={() => setImageRetry((value) => value + 1)}>Retry image</button></> : 'Loading full-resolution histology…'}
             </output>}
-            <div ref={spatialViewport} className="absolute inset-2">
+            <div ref={spatialViewport} className="absolute inset-0">
               {useCanvas ? <AtlasPointCanvas key={imageKey} points={drawnSpots} colors={spotColors} viewBox={spatialViewBox}
                 radius={pointRadius} opacity={spotOpacity / 100} selectedId={selectedSpot?.id} interactive={false}
                 label={`Spatial ${displayMode === 'gene' ? 'gene expression' : 'identity'} overlay`} className="size-full"
                 background={{ url: fullResImage, previewUrl: previewImage, width: imageWidth, height: imageHeight, opacity: imageOpacity / 100 }} /> : <svg className="size-full overflow-visible" viewBox={spatialViewBox} aria-hidden="true" shapeRendering="geometricPrecision">
                 {spatialPanel}
+                {selectedSpot && filteredSpots.some((spot) => spot.id === selectedSpot.id) && <g className="pointer-events-none">
+                  <SelectedMarker x={selectedSpot.x} y={selectedSpot.y} radius={pointRadius} fill={spotColors.get(selectedSpot.id)} unitsPerPixel={imageUnitsPerPixel} />
+                </g>}
               </svg>}
             </div>
 
-            <details open={legendOpen} onToggle={(event) => setLegendOpen(event.currentTarget.open)}
-              className="group absolute bottom-3 left-3 max-w-[calc(100%-1.5rem)] rounded-md border border-rule bg-panel/95 shadow-[0_2px_8px_rgba(29,26,24,0.08)]">
-              <summary onPointerDown={(event) => event.stopPropagation()}
-                className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-[13px] pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden">
-                {displayMode === 'gene' ? (
-                  <><span className="gene font-medium">{selectedGene}</span><span className="h-2 w-12 rounded-[2px]" style={{ background: gradientCss }} aria-hidden="true" />
-                    {hasManualMax && <span className="font-mono text-xs tabular-nums text-plum">max {parsedMax}</span>}</>
-                ) : (
-                  <><span className="font-medium">Legend</span><span className="flex gap-1" aria-hidden="true">{legendIdentities.slice(0, 6).map((identity) => <i key={identity} className="size-2 rounded-full" style={{ background: getIdentityColor(identity) }} />)}</span></>
-                )}
-                <ChevronDown className="ml-auto size-3.5 text-ink-3 transition-transform group-open:rotate-180" aria-hidden="true" />
-              </summary>
-              {/* Pointer presses on the legend's controls must not start a pan of the tissue underneath. */}
-              {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions */}
-              <div className="px-3 pb-2.5" onPointerDown={(event) => event.stopPropagation()}>
-                {displayMode === 'gene' ? (
-                  <>
-                    <p className="text-xs text-ink-3">{geneError ? 'Unavailable' : geneLoading || (isHd && !geneValues) ? 'Loading…' : `${data.dataset.expression.assay}/${data.dataset.expression.layer}`}</p>
-                    <div className="mt-1.5 h-2 w-52 max-w-full rounded-[2px]" style={{ background: gradientCss }} />
-                    {/* The top of the scale is edited here, next to the colors it changes. */}
-                    <div className="mt-1 flex items-center justify-between gap-2 font-mono text-xs tabular-nums text-ink-2">
-                      <span>0</span>
-                      {/* Inputs inherit their font size (globals.css), so the 16px that keeps iOS from zooming on focus is set here. */}
-                      <span className="flex items-center gap-1.5 pointer-coarse:text-base">
-                        <label htmlFor="expression-max" className="font-sans text-xs text-ink-3">Max</label>
-                        <input id="expression-max" type="number" min="0.000001" step="any" inputMode="decimal" value={manualMax}
-                          placeholder={geneLoading || (isHd && !geneValues) ? '–' : automaticCeiling.toFixed(2)}
-                          onChange={(event) => { setManualMax(event.target.value); setMaxNotice(''); }}
-                          className="h-6 w-16 rounded border border-rule-strong bg-white px-1.5 text-right font-mono tabular-nums outline-none [appearance:textfield] placeholder:text-ink-2 focus:border-plum [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none focus:ring-2 focus:ring-plum/30 pointer-coarse:h-11 pointer-coarse:w-20" />
-                        {hasManualMax
-                          ? <button type="button" onClick={() => { setManualMax(''); setMaxNotice(''); }} className="font-sans text-plum underline underline-offset-2 pointer-coarse:py-2.5">Reset</button>
-                          : <span className="text-xs">P95</span>}
-                      </span>
-                    </div>
-                    {manualMax && !hasManualMax && <p className="mt-1 max-w-52 text-xs leading-4 text-plum" role="alert">Enter a positive number. Automatic scaling is on.</p>}
-                    {maxNotice && <output className="mt-1 block max-w-52 text-xs leading-4 text-plum">{maxNotice}</output>}
-                    <p className="mt-1.5 flex items-center gap-1.5 text-xs text-ink-2"><i className="size-2.5 shrink-0 rounded-full border border-rule" style={{ background: neutralColor }} aria-hidden="true" />Not detected</p>
-                    {selectedStats && <p className="mt-1.5 max-w-52 text-xs leading-4 text-ink-2">Detected in {formatNumber(selectedStats.detected)} of {formatNumber(data.spots.length)} {observationPlural} ({(detectedShare * 100).toFixed(detectedShare < 0.1 ? 1 : 0)}%).</p>}
-                  </>
-                ) : (
-                  <fieldset className="m-0 grid gap-2 border-0 p-0">
-                    <legend className="sr-only">Identity legend. Choose identities to highlight them.</legend>
-                    {legendGroups.map((group) => (
-                      <div key={group.label || 'all'}>
-                        {group.label && <p className="mb-0.5 text-xs text-ink-3">{group.label}</p>}
-                        <ul className="grid">
-                          {group.identities.map((identity) => {
-                            const faded = shownSet.size > 0 && !shownSet.has(identity);
-                            return <li key={identity}>
-                              <button type="button" aria-pressed={shownSet.has(identity)} onClick={() => toggleIdentity(identity)}
-                                className={`-mx-1 flex w-[calc(100%+0.5rem)] items-center gap-2 rounded px-1 py-[3px] text-left text-[13px] leading-4 transition-colors hover:bg-ground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-plum/30 pointer-coarse:min-h-11 ${shownSet.has(identity) ? 'bg-ground' : ''} ${faded ? 'text-ink-3' : ''}`}>
-                                <i className="size-2.5 shrink-0 rounded-full" style={{ background: getIdentityColor(identity), opacity: faded ? 0.35 : 1 }} aria-hidden="true" />
-                                <span className="font-medium">{identity}</span>
-                                {identityNames[identity] && <span className="text-ink-3">{identityNames[identity]}</span>}
-                              </button>
-                            </li>;
-                          })}
-                        </ul>
-                      </div>
-                    ))}
-                    {shownSet.size > 0 && <button type="button" onClick={() => setShownIdentities([])} className="justify-self-start text-xs text-plum underline underline-offset-2 pointer-coarse:py-3.5">Show all</button>}
-                  </fieldset>
-                )}
-              </div>
-            </details>
-            {selectedSpot && <div className="absolute inset-x-3 top-3 z-10 flex items-center gap-2 rounded-md border border-rule bg-panel/95 py-1 pl-3 pr-1 text-[13px] shadow-[0_2px_8px_rgba(29,26,24,0.08)] sm:right-auto xl:hidden">
+            {selectedSpot && <div className="absolute inset-x-2 top-2 z-10 flex items-center gap-2 border border-rule-strong bg-panel py-1 pl-3 pr-1 text-[13px] sm:right-auto xl:hidden">
               <i className="size-2.5 shrink-0 rounded-full" style={{ background: getIdentityColor(selectedSpot.identity) }} aria-hidden="true" />
               <span className="font-medium">{selectedSpot.identity}</span>
               <span className="truncate text-ink-2"><span className="gene">{selectedGene}</span> {selectedValueText}</span>
-              <a href="#linked-view" onPointerDown={(event) => event.stopPropagation()} className="ml-auto shrink-0 px-1 text-plum underline underline-offset-2 pointer-coarse:py-3.5">Details</a>
+              <a href="#linked-view" onPointerDown={(event) => event.stopPropagation()} className="ml-auto shrink-0 px-1 text-ink underline underline-offset-2 pointer-coarse:py-3.5">Details</a>
               <button aria-label="Clear selection" onPointerDown={(event) => event.stopPropagation()} onClick={() => setSelectedSpot(null)}
-                className="grid size-7 shrink-0 place-items-center rounded text-ink-3 hover:bg-ground hover:text-ink pointer-coarse:size-11"><X className="size-4" /></button>
+                className="grid size-7 shrink-0 place-items-center rounded-sm text-ink-3 hover:bg-ground hover:text-ink pointer-coarse:size-11"><X className="size-4" /></button>
             </div>}
-            <p className={`pointer-events-none absolute right-3 top-3 rounded-md bg-panel/90 px-2 py-1 text-xs text-ink-2 ${selectedSpot ? 'hidden xl:block' : 'hidden sm:block'}`}>{formatNumber(filteredSpots.length)} {observationPlural}</p>
           </div>
+          {/* Below wide screens the key is a strip under the plate, so nothing covers the tissue. */}
+          {!screen.wide && <div className="border-x border-b border-rule-strong bg-panel px-3 py-2">{legendBody}</div>}
+          {/* A figure legend for the plate, built from the labels already on screen. */}
+          <p className="pt-2 text-xs leading-[1.125rem] text-ink-2">
+            <span className="font-medium text-ink">{viewLabel}.</span>{' '}
+            H&amp;E with {isHd ? 'segmented-cell centers' : 'capture spots'} ({formatNumber(filteredSpots.length)} {observationPlural}{filteredSpots.length < data.spots.length ? ' shown' : ''}), colored by{' '}
+            {displayMode === 'gene'
+              ? <><span className="gene text-ink">{selectedGene}</span> expression ({expressionLabel}{geneColorsReady && colorCeiling > 0 && <>, max {hasManualMax ? parsedMax : colorCeiling.toFixed(2)}{hasManualMax ? '' : ', P95'}</>}).</>
+              : 'identity.'}
+          </p>
         </section>
 
         {/* "Details" on phones lands here, so the UMAP highlight and the inspector show together. */}
-        <aside id="linked-view" className="scroll-mt-2 divide-y divide-rule border-t border-rule bg-panel [grid-area:side] xl:min-h-0 xl:overflow-y-auto xl:border-t-0 xl:border-l">
-          <section className="px-4 py-3.5" aria-labelledby="umap-heading">
-            <div className="mb-2 flex items-baseline justify-between gap-2"><h2 id="umap-heading" className="text-sm font-semibold">Linked UMAP</h2><span className="text-xs text-ink-3">{data.dataset.embedding_label}</span></div>
+        <aside id="linked-view" className="scroll-mt-2 divide-y divide-rule overflow-x-hidden border-t border-rule bg-panel [grid-area:side] md:grid md:grid-cols-[20rem_minmax(0,1fr)] md:divide-y-0 xl:block xl:min-h-0 xl:divide-y xl:overflow-y-auto xl:border-t-0 xl:border-l">
+          {screen.wide && <section className="px-4 py-3.5" aria-labelledby="legend-heading">
+            <h2 id="legend-heading" className="mb-2 text-[13px] font-semibold">{displayMode === 'gene' ? <><span className="gene">{selectedGene}</span> expression</> : 'Identity'}</h2>
+            {legendBody}
+          </section>}
+
+          <section className="px-4 py-3.5 md:row-span-2 md:border-r md:border-rule xl:border-r-0" aria-labelledby="umap-heading">
+            <div className="mb-2 flex items-baseline justify-between gap-2"><h2 id="umap-heading" className="text-[13px] font-semibold">Linked UMAP</h2><span className="text-xs text-ink-3">{data.dataset.embedding_label}</span></div>
             {umapPanel}
           </section>
 
           <section id="inspector" className="scroll-mt-4 px-4 py-3.5" aria-labelledby="inspector-heading">
             <div className="mb-2 flex items-center justify-between gap-2">
-              <h2 id="inspector-heading" className="text-sm font-semibold">Selected {observationSingular}</h2>
+              <h2 id="inspector-heading" className="text-[13px] font-semibold">Selected {observationSingular}</h2>
               {selectedSpot && <button onClick={() => setSelectedSpot(null)} className="rounded px-1 text-xs text-ink-2 underline underline-offset-2 hover:text-ink pointer-coarse:py-3.5">Clear</button>}
             </div>
             {selectedSpot ? (
               <div className="space-y-3">
                 <div className="flex items-start gap-2.5">
-                  <i className="mt-1 size-3 shrink-0 rounded-full ring-2 ring-white" style={{ background: getIdentityColor(selectedSpot.identity) }} aria-hidden="true" />
+                  <i className="mt-1 size-3 shrink-0 rounded-full" style={{ background: getIdentityColor(selectedSpot.identity) }} aria-hidden="true" />
                   <div className="min-w-0">
                     <p className="text-base font-semibold leading-5">{selectedSpot.identity}</p>
                     {identityNames[selectedSpot.identity] && <p className="text-xs text-ink-3">{identityNames[selectedSpot.identity]}</p>}
@@ -1185,25 +1240,25 @@ export default function Home() {
                       const width = Math.min(100, (value / (gene.q95 || gene.max || 1)) * 100);
                       return <button key={gene.gene} className="grid w-full grid-cols-[52px_1fr_32px] items-center gap-2 rounded-sm py-0.5 text-left text-xs hover:bg-ground" onClick={() => pickGene(gene.gene)}>
                         <span className="gene font-medium">{gene.gene}</span>
-                        <span className="h-1.5 overflow-hidden rounded-full bg-ground"><i className="block h-full rounded-full bg-plum" style={{ width: `${width}%` }} /></span>
-                        <span className="text-right tabular-nums text-ink-2">{value.toFixed(1)}</span>
+                        <span className="h-1.5 overflow-hidden bg-ground"><i className="block h-full bg-ink" style={{ width: `${width}%` }} /></span>
+                        <span className="figure text-right text-ink-2">{value.toFixed(1)}</span>
                       </button>;
                     })}
                   </div>
                 </div>}
               </div>
             ) : (
-              <p className="text-[13px] leading-5 text-ink-2">{verb} a {observationSingular} in the tissue or the UMAP to see its identity, cluster, QC values, and <span className="gene">{selectedGene}</span> expression.</p>
+              <p className="text-[13px] leading-5 text-ink-2">{verb} a {observationSingular} in the tissue or the UMAP.</p>
             )}
           </section>
 
-          <section className="px-4 py-3.5" aria-labelledby="dataset-heading">
-            <h2 id="dataset-heading" className="mb-1.5 text-sm font-semibold">About this dataset</h2>
+          <section className="px-4 py-3.5 md:border-t md:border-rule xl:border-t-0" aria-labelledby="dataset-heading">
+            <h2 id="dataset-heading" className="mb-1.5 text-[13px] font-semibold">About this dataset</h2>
             <p className="text-[13px] leading-5 text-ink-2">{data.dataset.description}</p>
             <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs leading-4">
               <dt className="text-ink-3">Cohort</dt><dd className="text-ink-2">{data.dataset.cohort}</dd>
               <dt className="text-ink-3">{isHd ? 'Cells' : 'Spots'}</dt><dd className="tabular-nums text-ink-2">{formatNumber(data.dataset.spot_count)}</dd>
-              {data.dataset.source_object && <><dt className="text-ink-3">Source</dt><dd className="break-all font-mono text-ink-2">{data.dataset.source_object}</dd></>}
+              {data.dataset.source_object && <><dt className="text-ink-3">Source</dt><dd className="figure min-w-0 truncate text-ink-2" title={data.dataset.source_object}>{data.dataset.source_object}</dd></>}
             </dl>
           </section>
         </aside>
@@ -1236,7 +1291,7 @@ function zoneRank(identity: string) {
 }
 
 function toggleClass(active: boolean) {
-  return `h-7 pointer-coarse:h-11 rounded-md border px-2.5 text-xs font-medium tabular-nums transition-colors ${active ? 'border-plum bg-plum text-white' : 'border-rule-strong bg-white text-ink-2 hover:border-ink-3 hover:text-ink'}`;
+  return `h-7 pointer-coarse:h-11 rounded-sm border px-2.5 text-xs font-medium tabular-nums transition-colors ${active ? 'border-ink bg-white text-ink ring-1 ring-inset ring-ink' : 'border-rule-strong bg-white text-ink-2 hover:border-ink hover:text-ink'}`;
 }
 
 // The gGBO zones from rim to core: OPZ, IQZ, HCZ.
@@ -1259,12 +1314,13 @@ function Field({ label, htmlFor, children }: { label: string; htmlFor: string; c
   );
 }
 
-function OpacitySlider({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
+// In the rail a control is a labeled row; in the plate toolbar it is a compact inline group.
+function RangeControl({ label, ariaLabel, value, onChange, min = 10, step = 1, rail = false }: { label: string; ariaLabel: string; value: number; onChange: (value: number) => void; min?: number; step?: number; rail?: boolean }) {
   return (
-    <label className="grid grid-cols-[auto_72px_30px] items-center gap-2 text-xs font-medium text-ink-2">
-      <span>{label}</span>
-      <input className="atlas-range" type="range" min="10" max="100" value={value} aria-label={`${label} opacity`} aria-valuetext={`${value}%`} onChange={(event) => onChange(Number(event.target.value))} />
-      <span className="text-right tabular-nums">{value}%</span>
+    <label className={`grid items-center gap-2 text-xs text-ink-2 ${rail ? 'grid-cols-[5.5rem_minmax(0,1fr)_2.25rem]' : 'grid-cols-[auto_72px_2.25rem]'}`}>
+      <span className={rail ? 'text-ink-3' : 'font-medium'}>{label}</span>
+      <input className="atlas-range" type="range" min={min} max="100" step={step} value={value} aria-label={ariaLabel} aria-valuetext={`${value}%`} onChange={(event) => onChange(Number(event.target.value))} />
+      <span className="figure text-right">{value}%</span>
     </label>
   );
 }
@@ -1273,7 +1329,7 @@ function Reading({ label, value, accent = false }: { label: React.ReactNode; val
   return (
     <div className="border-b border-rule py-1.5">
       <dt className="text-xs text-ink-3">{label}</dt>
-      <dd className={`font-medium tabular-nums ${accent ? 'text-plum' : ''}`}>{value}</dd>
+      <dd className={`figure text-[13px] ${accent ? 'font-medium text-ink' : 'text-ink-2'}`}>{value}</dd>
     </div>
   );
 }

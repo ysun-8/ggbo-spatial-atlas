@@ -1,15 +1,22 @@
 import type { Metadata } from 'next';
-import { Public_Sans } from 'next/font/google';
+import { IBM_Plex_Mono, IBM_Plex_Sans } from 'next/font/google';
 import './globals.css';
 import catalog from '@/atlas/catalog.json';
 
 const siteOrigin = process.env.SITE_ORIGIN ?? 'http://localhost:3000';
 
-const publicSans = Public_Sans({
-  variable: '--font-public-sans',
+// Plex has a true italic for gene symbols and a matching mono for readouts.
+const plexSans = IBM_Plex_Sans({
+  variable: '--font-plex-sans',
   subsets: ['latin'],
   weight: ['400', '500', '600'],
   style: ['normal', 'italic'],
+});
+
+const plexMono = IBM_Plex_Mono({
+  variable: '--font-plex-mono',
+  subsets: ['latin'],
+  weight: ['400', '500'],
 });
 
 export const metadata: Metadata = {
@@ -28,7 +35,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${publicSans.variable} antialiased`}
+        className={`${plexSans.variable} ${plexMono.variable} antialiased`}
       >
         {children}
       </body>

@@ -7,31 +7,17 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-public-sans);
-  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --font-sans: var(--font-plex-sans), 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --font-heading: var(--font-sans);
   --color-ground: var(--atlas-ground);
   --color-panel: var(--atlas-panel);
+  --color-plate: var(--atlas-plate);
   --color-rule: var(--atlas-rule);
   --color-rule-strong: var(--atlas-rule-strong);
   --color-ink: var(--atlas-ink);
   --color-ink-2: var(--atlas-ink-2);
   --color-ink-3: var(--atlas-ink-3);
-  --color-plum: var(--atlas-plum);
-  --color-plum-soft: var(--atlas-plum-soft);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -48,67 +34,56 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 3px;
+  --radius-xl: 4px;
 }
 
+/* The font variables are set on <body>, so the family is applied there and not on <html>. */
 body {
-  font-family: var(--font-public-sans), Arial, Helvetica, sans-serif;
+  font-family: var(--font-plex-sans), 'Helvetica Neue', Arial, sans-serif;
 }
 
+/* The chrome is neutral so the H&E and the manuscript's zone colors are the only color on screen. */
 :root {
-  --atlas-ground: #eeebe5;
-  --atlas-panel: #faf9f6;
-  --atlas-rule: #ddd6cc;
-  --atlas-rule-strong: #c8bfb3;
-  --atlas-ink: #1d1a18;
-  --atlas-ink-2: #4f4842;
-  --atlas-ink-3: #6b625a;
-  --atlas-plum: #7c2d55;
-  --atlas-plum-soft: #f3e8ed;
-  --background: oklch(0.96 0.012 74);
-  --foreground: oklch(0.22 0.012 65);
-  --card: oklch(0.99 0.006 78);
-  --card-foreground: oklch(0.22 0.012 65);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: #7c2d55;
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.93 0.016 70);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.93 0.016 70);
-  --muted-foreground: #6b625a;
-  --accent: oklch(0.91 0.04 350);
-  --accent-foreground: oklch(0.205 0 0);
+  --atlas-ground: #f4f4f3;
+  --atlas-panel: #ffffff;
+  --atlas-plate: #e9e9e7;
+  --atlas-rule: #e2e2e0;
+  --atlas-rule-strong: #bcbcb9;
+  --atlas-ink: #16171a;
+  --atlas-ink-2: #43454a;
+  --atlas-ink-3: #63666c;
+  --background: var(--atlas-ground);
+  --foreground: var(--atlas-ink);
+  --card: var(--atlas-panel);
+  --card-foreground: var(--atlas-ink);
+  --popover: var(--atlas-panel);
+  --popover-foreground: var(--atlas-ink);
+  --primary: var(--atlas-ink);
+  --primary-foreground: #ffffff;
+  --secondary: var(--atlas-ground);
+  --secondary-foreground: var(--atlas-ink);
+  --muted: var(--atlas-ground);
+  --muted-foreground: var(--atlas-ink-3);
+  --accent: var(--atlas-ground);
+  --accent-foreground: var(--atlas-ink);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: #ddd6cc;
-  --input: #c8bfb3;
-  --ring: #7c2d55;
-  --chart-1: oklch(0.5 0.15 344);
-  --chart-2: oklch(0.63 0.12 194);
-  --chart-3: oklch(0.74 0.15 69);
-  --chart-4: oklch(0.54 0.12 282);
-  --chart-5: oklch(0.7 0.12 33);
-  --radius: 0.7rem;
-  --sidebar: oklch(0.985 0.006 78);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --border: var(--atlas-rule);
+  --input: var(--atlas-rule-strong);
+  --ring: var(--atlas-ink);
+  --radius: 3px;
+  accent-color: var(--atlas-ink);
+  caret-color: var(--atlas-ink);
+  scrollbar-color: var(--atlas-rule-strong) transparent;
+  scrollbar-width: thin;
 }
 
 .control-label {
   color: var(--atlas-ink-3);
   font-size: 0.75rem;
-  font-weight: 500;
+  font-weight: 400;
   line-height: 1rem;
 }
 
@@ -117,115 +92,73 @@ body {
   font-style: italic;
 }
 
+/* Readouts and measurements are set in the mono face with aligned figures. */
+.figure {
+  font-family: var(--font-plex-mono), ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
 .atlas-range {
   width: 100%;
-  height: 3px;
+  height: 1px;
   appearance: none;
-  border-radius: 999px;
-  background: var(--atlas-rule-strong);
+  background: var(--atlas-ink-3);
   cursor: pointer;
 }
 
 .atlas-range::-webkit-slider-thumb {
-  width: 13px;
+  width: 5px;
   height: 13px;
   appearance: none;
-  border: 2px solid white;
-  border-radius: 999px;
-  background: var(--atlas-plum);
-  box-shadow: 0 1px 3px rgb(29 26 24 / 30%);
+  border: 0;
+  border-radius: 1px;
+  background: var(--atlas-ink);
 }
 
 .atlas-range::-moz-range-thumb {
-  width: 9px;
-  height: 9px;
-  border: 2px solid white;
-  border-radius: 999px;
-  background: var(--atlas-plum);
-  box-shadow: 0 1px 3px rgb(29 26 24 / 30%);
+  width: 5px;
+  height: 13px;
+  border: 0;
+  border-radius: 1px;
+  background: var(--atlas-ink);
 }
 
 @media (pointer: coarse) {
-  /* A 44px touch area with the 6px track drawn through its middle. */
+  /* A 44px touch area with the 2px track drawn through its middle. */
   .atlas-range {
     height: 44px;
-    background: linear-gradient(var(--atlas-rule-strong), var(--atlas-rule-strong)) center / 100% 6px no-repeat;
+    background: linear-gradient(var(--atlas-ink-3), var(--atlas-ink-3)) center / 100% 2px no-repeat;
   }
 
   .atlas-range::-webkit-slider-thumb {
-    width: 24px;
-    height: 24px;
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
   }
 
   .atlas-range::-moz-range-thumb {
-    width: 20px;
-    height: 20px;
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
   }
 }
 
-.atlas-range:focus-visible {
-  outline: 2px solid var(--atlas-plum);
-  outline-offset: 4px;
-}
-
 ::selection {
-  background: var(--atlas-plum-soft);
+  background: #d6d8dc;
   color: var(--atlas-ink);
 }
 
-:root {
-  accent-color: var(--atlas-plum);
-  scrollbar-color: var(--atlas-rule-strong) transparent;
-  scrollbar-width: thin;
-}
-
-:focus-visible {
-  outline: 2px solid var(--atlas-plum);
-  outline-offset: 2px;
-}
-
-button,
-input {
-  font: inherit;
-}
-
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
-}
-
+/* Focus is one 2px ink outline. It lives in the base layer so a control can replace it with a utility. */
 @layer base {
   * {
     @apply border-border outline-ring/50;
+  }
+  :focus-visible {
+    outline: 2px solid var(--atlas-ink);
+    outline-offset: 2px;
+  }
+  .atlas-range:focus-visible {
+    outline-offset: 6px;
   }
   body {
     @apply bg-background text-foreground;

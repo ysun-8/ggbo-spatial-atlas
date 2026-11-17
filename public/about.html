@@ -1,16 +1,55 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Methods and Source</title>
-<style>body{max-width:720px;margin:48px auto;padding:0 24px;background:#fbfaf7;color:#29252b;font:16px/1.65 system-ui}h1,h2{line-height:1.2}h1{font-size:2em}h2{font-size:1.5em}h2{margin-top:32px}a{color:#82345d}</style>
-<main><a href="./" onclick="if (document.referrer.startsWith(location.origin) &amp;&amp; history.length > 1) { history.back(); return false; }">Back to the atlas</a><h1>Methods and source</h1>
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Methods and source · gGBO Spatial Atlas</title>
+<link rel="icon" href="favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&display=swap">
+<style>
+/* Same tokens as the atlas (app/globals.css). */
+:root { --ground: #f4f4f3; --panel: #ffffff; --rule: #e2e2e0; --rule-strong: #bcbcb9; --ink: #16171a; --ink-2: #43454a; --ink-3: #63666c; }
+* { box-sizing: border-box; }
+html { scroll-padding-top: 1rem; }
+body { margin: 0; background: var(--panel); color: var(--ink-2); font: 15px/1.6 'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif; -webkit-font-smoothing: antialiased; caret-color: var(--ink); }
+header { display: flex; align-items: center; gap: 12px; padding: 10px 20px; border-bottom: 1px solid var(--rule); }
+header svg { width: 28px; height: 28px; flex: none; }
+header a { color: var(--ink); font-size: 16px; font-weight: 600; line-height: 24px; text-decoration: none; }
+header a:hover { text-decoration: underline; text-underline-offset: 3px; }
+header .back { margin-left: auto; font-size: 12px; font-weight: 400; text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 3px; }
+header .back:hover { text-decoration-color: var(--ink); }
+main { max-width: 68ch; margin: 0 auto; padding: 40px 20px 72px; }
+h1, h2 { color: var(--ink); font-weight: 600; text-wrap: balance; }
+h1 { margin: 0 0 28px; font-size: 26px; line-height: 1.2; }
+h2 { margin: 36px 0 8px; padding-top: 14px; border-top: 1px solid var(--rule); font-size: 16px; line-height: 1.35; }
+p, ul { margin: 0 0 12px; text-wrap: pretty; }
+ul { padding-left: 1.1em; }
+li { margin-bottom: 6px; }
+strong { color: var(--ink); font-weight: 600; }
+main a { color: var(--ink); text-decoration-color: var(--rule-strong); text-underline-offset: 3px; overflow-wrap: anywhere; }
+main a:hover { text-decoration-color: var(--ink); }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+:target { scroll-margin-top: 1rem; }
+::selection { background: #d6d8dc; color: var(--ink); }
+</style>
+<header>
+<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#d90017"/><circle cx="16" cy="16" r="10.25" fill="#2c69a8" stroke="#fff" stroke-width="1.5"/><circle cx="16" cy="16" r="5.5" fill="#40a23a" stroke="#fff" stroke-width="1.5"/></svg>
+<a href="./">gGBO Spatial Atlas</a>
+<a class="back" href="./" onclick="if (document.referrer.startsWith(location.origin) &amp;&amp; history.length > 1) { history.back(); return false; }">Back to the atlas</a>
+</header>
+<main>
+<h1>Methods and source</h1>
 
-<h2>Data</h2>
+<h2 id="data">Data</h2>
 <p>The atlas shows 10x Genomics Visium and Visium HD data from glioblastoma organoids and primary GBM tissue. Each view shows one Seurat object with all of its cells or spots and all of its genes.</p>
 
-<h2>Display</h2>
+<h2 id="display">Display</h2>
 <p>Visium markers are capture spots. Visium HD markers are segmented cell centers, not cell outlines. Tissue can appear without markers when it was not part of the selected object.</p>
 <p>Expression values are SCT/data. By default, the top of the color scale is the 95th percentile among cells that express the gene. You can enter a manual maximum instead, which is useful when comparing samples. It applies to the selected gene and returns to automatic when you choose another gene. It stays set when you switch samples within one data type (gGBO Visium HD, primary GBM Visium HD, early-passage Visium, or late-passage Visium) and is cleared when you switch to another data type. The scale only changes colors, not the data.</p>
 <p>Identity labels and UMAPs come from each source object. UMAPs from different objects are not directly comparable.</p>
 
-<h2>Zone labels</h2>
+<h2 id="zone-labels">Zone labels</h2>
 <p>gGBOs form a hypoxia gradient from the rim to the core, with three layers of tumor cells:</p>
 <ul>
 <li><strong>OPZ, outer proliferative zone:</strong> the rim. Actively dividing cells that express Ki-67, SOX2, and Nestin.</li>
@@ -19,14 +58,15 @@
 </ul>
 <p>In the atlas, these labels come from unsupervised clustering of gene expression in each source object, not from distance to the rim. Other labels:</p>
 <ul>
-<li><strong>CAR-T datasets:</strong> CAR-T marks spots or cells dominated by CAR-T cells. IR tumor 1 and IR tumor 2 (or IR) are immune-responsive tumor populations that express genes such as ISG15, IRF1, and CXCL10.</li>
+<li><strong>CAR-T datasets:</strong> CAR-T marks spots or cells dominated by CAR-T cells. IR tumor 1 and IR tumor 2 (or IR) are immune-responsive tumor populations that express genes such as <i>ISG15</i>, <i>IRF1</i>, and <i>CXCL10</i>.</li>
 <li><strong>Primary GBM:</strong> tumor cells are labeled by state (proliferating tumor, RG-like, hypoxic niche). Other labels are non-tumor cell types or tissue features.</li>
 </ul>
 
-<h2>Sharing a view</h2>
+<h2 id="sharing">Sharing a view</h2>
 <p>Use “Copy link” (“Share” on phones) to save the current view: dataset, line or sample, gene, color scale and maximum, highlighted identities, zoom, and the selected cell or spot.</p>
 
-<h2>Source and contact</h2>
+<h2 id="source">Source and contact</h2>
 <p>Code and data: <a href="https://github.com/ysun-8/ggbo-spatial-atlas">github.com/ysun-8/ggbo-spatial-atlas</a></p>
 <p>Questions or corrections: <a href="https://github.com/ysun-8/ggbo-spatial-atlas/issues">open an issue</a>.</p>
-</main></html>
+</main>
+</html>
