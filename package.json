@@ -7,8 +7,8 @@
   },
   "scripts": {
     "dev": "vinext dev",
-    "build": "vinext build",
-    "build:pages": "vinext build && node scripts/fix-pages-paths.mjs",
+    "build": "vinext build && node scripts/apply-car-t-identities.mjs",
+    "build:pages": "vinext build && node scripts/apply-car-t-identities.mjs && node scripts/fix-pages-paths.mjs",
     "start": "vinext start",
     "lint": "oxlint",
     "format": "oxfmt",

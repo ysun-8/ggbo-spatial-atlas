@@ -35,7 +35,7 @@ Every dataset includes all spots or cells and all genes from its source Seurat o
 - **CAR-T datasets:** CAR-T marks CAR-T cell–rich spots or cells. IR marks immune-responsive tumor cells.
 - **Primary GBM:** tumor cells are labeled by state (proliferating tumor, RG-like, hypoxic niche); other labels are non-tumor cell types.
 
-Labels come from clustering in each source object. Hover over a label in the legend to see its full name.
+In CAR-T Visium HD samples, CAR-T labels were retained. Other cells expressing at least 2 of 25 myeloid lineage genes in the raw counts were called myeloid. Remaining cells from the former myeloid clusters were labeled cytokine-response tumor. Hover over a label in the legend to see its full name.
 
 ## About the data
 

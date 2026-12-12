@@ -136,7 +136,7 @@
     "gzip": true
   },
   "hd-12131-car-t": {
-    "source": "FF_Visium_HD_10_2025/Objects/visium_hd_12131_CAR_T_Annotated_082026.RDS",
+    "source": "Additional_Analyses/Myeloid_reanalysis/visium_hd_12131_CAR_T_Annotated_myeloid_recalled_111426.RDS",
     "line_field": "line",
     "identity_field": "identity",
     "cluster_field": "seurat_clusters",
@@ -256,7 +256,7 @@
     "line_value": "26547A15"
   },
   "hd-12163-car-t": {
-    "source": "FF_Visium_HD_10_2025/Objects/visium_hd_12163_CAR_T_Annotated_082026.RDS",
+    "source": "Additional_Analyses/Myeloid_reanalysis/visium_hd_12163_CAR_T_Annotated_myeloid_recalled_111426.RDS",
     "line_field": "line",
     "identity_field": "identity",
     "cluster_field": "seurat_clusters",

@@ -1,6 +1,6 @@
 # Datasets
 
-All expression values are SCT-transformed from source Seurat objects. Every exported dataset keeps all cells or spots and all genes in the source object. Identity labels and UMAPs come from the source objects unchanged.
+All expression values are SCT-transformed from source Seurat objects. Every exported dataset keeps all cells or spots and all genes in the source object. UMAPs come from the source objects. For CAR-T Visium HD, the production build updates the August JSON exports with November 14 myeloid and cytokine-response tumor barcodes from `scripts/car-t-identities.json`. It verifies the complete sorted barcode and identity pairs against SHA-256 hashes from the revised Seurat objects. Run `node scripts/apply-car-t-identities.mjs public` before local development to apply the same changes to a working copy. Refresh the barcode lists and hashes when changing these annotations.
 
 ## Organoid Visium
 
