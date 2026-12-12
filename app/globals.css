@@ -87,9 +87,8 @@ body {
   line-height: 1rem;
 }
 
-/* Gene symbols are italic, following HGNC convention. */
 .gene {
-  font-style: italic;
+  font-style: normal;
 }
 
 /* Readouts and measurements are set in the mono face with aligned figures. */
