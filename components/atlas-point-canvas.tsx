@@ -39,9 +39,11 @@ export function AtlasPointCanvas({ points, colors, viewBox, radius, opacity, sel
       const { scale, dx, dy } = canvasProjection(viewBox, width, height);
       const r = radius * scale;
       for (const point of points) {
+        const color = colors.get(point.id) ?? '#888';
+        if (color === 'transparent') continue;
         const x = point.x * scale + dx, y = point.y * scale + dy;
         if (x < -r || y < -r || x > width + r || y > height + r) continue;
-        ctx.fillStyle = colors.get(point.id) ?? '#888';
+        ctx.fillStyle = color;
         ctx.beginPath();
         ctx.arc(x, y, r, 0, Math.PI * 2);
         ctx.fill();
@@ -75,8 +77,8 @@ export function AtlasPointCanvas({ points, colors, viewBox, radius, opacity, sel
       else event.currentTarget.removeAttribute('data-spot-id');
     }}
     onClick={onSelect ? (event) => { const id = pick(event); if (id) onSelect(id); } : undefined}>
-    {/* The slide itself is white, whatever the plate behind it. */}
-    {background && <svg className="pointer-events-none absolute inset-0 size-full" viewBox={viewBox} aria-hidden="true"><rect width={background.width} height={background.height} fill="#fff" /></svg>}
+    {/* The slide itself is white, with a faint boundary when zoomed out past its edges. */}
+    {background && <svg className="pointer-events-none absolute inset-0 size-full" viewBox={viewBox} aria-hidden="true"><rect width={background.width} height={background.height} fill="#fff" stroke="rgba(22,23,26,0.08)" strokeWidth="1" vectorEffect="non-scaling-stroke" /></svg>}
     {background && <svg className="pointer-events-none absolute inset-0 size-full" viewBox={viewBox} aria-hidden="true" style={{ opacity: background.opacity }}>
       {/* The small preview shows until the full-resolution image covers it. */}
       {background.previewUrl && <image href={background.previewUrl} width={background.width} height={background.height} />}
